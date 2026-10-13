@@ -8,6 +8,10 @@ A first-person basketball practice prototype made in Unity with the EZPZ Interac
 
 Open `Assets/Simulated Basketball Training System.unity`.
 
+## Playable WebGL build
+
+https://play.unity.com/en/games/bc42c3e8-e4c4-4e46-99ed-5c4c8b00388d/simulated-basketball-training
+
 ## Player controls
 
 - Click the Game view to focus it.
