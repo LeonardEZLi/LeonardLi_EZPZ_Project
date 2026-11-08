@@ -53,6 +53,9 @@ namespace StarterAssets
 
 		// cinemachine
 		private float _cinemachineTargetPitch;
+		private float _aimYawVelocity;
+		private float _aimPitchVelocity;
+		private float _lastAimTime = -10f;
 
 		// player
 		private float _speed;
@@ -149,6 +152,42 @@ namespace StarterAssets
 				// rotate the player left and right
 				transform.Rotate(Vector3.up * _rotationVelocity);
 			}
+		}
+
+		// Used by the basketball finish only; normal mouse look still owns the view.
+		public void AimCameraAt(Vector3 worldPoint, float degreesPerSecond,
+			float smoothTime = 0.18f, float minimumPitch = -28f,
+			float maximumPitch = 8f)
+		{
+			if (CinemachineCameraTarget == null) return;
+			if (Time.time - _lastAimTime > 0.12f)
+			{
+				_aimYawVelocity = 0f;
+				_aimPitchVelocity = 0f;
+			}
+			_lastAimTime = Time.time;
+			Vector3 flat = worldPoint - transform.position;
+			flat.y = 0f;
+			if (flat.sqrMagnitude > 0.36f)
+			{
+				float desiredYaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+				float yaw = Mathf.SmoothDampAngle(transform.eulerAngles.y, desiredYaw,
+					ref _aimYawVelocity, smoothTime, degreesPerSecond, Time.deltaTime);
+				transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+			}
+			Vector3 eyePosition = _mainCamera != null
+				? _mainCamera.transform.position
+				: CinemachineCameraTarget.transform.position;
+			Vector3 local = Quaternion.Inverse(transform.rotation) *
+				(worldPoint - eyePosition);
+			float horizontal = new Vector2(local.x, local.z).magnitude;
+			float pitch = Mathf.Clamp(-Mathf.Atan2(local.y, horizontal) * Mathf.Rad2Deg,
+				minimumPitch, maximumPitch);
+			_cinemachineTargetPitch = Mathf.SmoothDampAngle(_cinemachineTargetPitch,
+				ClampAngle(pitch, BottomClamp, TopClamp), ref _aimPitchVelocity,
+				smoothTime, degreesPerSecond, Time.deltaTime);
+			CinemachineCameraTarget.transform.localRotation =
+				Quaternion.Euler(_cinemachineTargetPitch, 0f, 0f);
 		}
 
 		private void Move()

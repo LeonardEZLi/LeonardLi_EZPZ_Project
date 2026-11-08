@@ -1,0 +1,4 @@
+Active cover: SHOT TIME Cover.png
+Source: SHOT_TIME_2560x1440.png supplied by the project owner on the desktop.
+Imported without modifying the artwork.
+The title is part of the supplied image; the click prompt and mode buttons are Unity UI.

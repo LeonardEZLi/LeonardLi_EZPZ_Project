@@ -1,0 +1,1 @@
+Dunk Slam.wav is a new composite made from the project's Board.wav, Rim.wav, and Goal.wav, with a synthesized low-frequency impact. The three recordings are from Mixkit under the Mixkit Sound Effects Free License; see Assets/Sounds/Sources.txt for their original recording IDs and links.

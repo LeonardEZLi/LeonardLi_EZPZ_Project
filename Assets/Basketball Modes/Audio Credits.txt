@@ -1,0 +1,47 @@
+Court audio sources and edits
+
+Court Step A.wav: conradts, "basketball shoes.wav", Freesound #190558, CC0.
+https://freesound.org/people/conradts/sounds/190558/
+Court Jump.wav, Court Landing.wav: craigsmith,
+"R18-60-Shoes Squeak on Athletic Court.wav", Freesound #479963, CC0.
+https://freesound.org/people/craigsmith/sounds/479963/
+These three files were cut from the high quality previews, mixed to mono,
+normalized, and faded at their ends. They are recordings, not synthesized.
+
+The dribble and loose-ball floor impact reuse Assets/Sounds/Floor.wav,
+a Mixkit recording. See Assets/Sounds/Sources.txt for the existing project's
+Mixkit source list and license. Basket/rim/net/timer sounds remain wired in
+the scenes as before.
+
+Ball Release.wav was synthesized for an earlier iteration and remains in use.
+
+2026-11-06 quieter steps:
+Court Quiet Step A.wav and Court Quiet Step B.wav: craigsmith,
+"R11-24-People Running Heavily.wav", Freesound #480442, CC0.
+https://freesound.org/people/craigsmith/sounds/480442/
+Short footfalls were trimmed from the high quality preview, mixed to mono,
+normalized and faded. These are the main movement footsteps in both modes.
+The basketball-shoe squeak from Freesound #190558 now plays only occasionally
+on the court at a much lower volume. No squeak plays outside the court.
+Concourse Step.wav is a separate, softened footfall cut from Freesound #480442.
+It plays only outside the basketball court, without the shoe squeak layer.
+
+2026-11-06 action music replacement (OpenGameArt, CC0 1.0):
+Menu - Action Track.mp3: "Action Track" by LushoGames.
+https://opengameart.org/content/action-track
+Court - Energetic Electro.ogg: "Energetic Electro Tune" by TinyWorlds.
+https://opengameart.org/content/energetic-electro-tune
+Court - Chase.mp3: "Chase" by Wolfgang_.
+https://opengameart.org/content/chase
+Court - Metal Drive.ogg: "Metal Song - Energetic" by The Real Monoton Artist,
+submitted by TinyWorlds.
+https://opengameart.org/content/metal-song-energetic
+Each source page lists CC0. The original downloaded audio is kept intact.
+The previous locally generated mellow tracks were removed. The menu uses
+one action track; both training modes rotate through the three Court tracks.
+
+2026-11-07 interface selection sound:
+Resources/BasketballUI/Select.wav is a copy of the project-local
+Assets/Samples/XR Interaction Toolkit/3.3.1/Starter Assets/
+DemoSceneAssets/Audio/Button Pop.wav sample supplied with Unity XR Interaction Toolkit.
+It is played quietly on the cover and tutorial selection controls.

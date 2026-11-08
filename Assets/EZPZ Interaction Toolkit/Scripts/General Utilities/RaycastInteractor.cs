@@ -74,6 +74,23 @@ public class RaycastInteractor : MonoBehaviour
     RaycastHit hit;
     public float primaryHoldTime = 0;
     public bool throwFlag = false;//intended as the safety flag for throwing, true means you can throw;
+    // Optional scene-specific finish before the normal held-object throw.
+    public System.Func<Holdable, bool> beforeThrow;
+    private bool primaryInputBlocked;
+
+    public void SetPrimaryInputBlocked(bool blocked)
+    {
+        if (primaryInputBlocked == blocked) return;
+        primaryInputBlocked = blocked;
+        if (!blocked) return;
+        // Preserve a newly picked-up ball while a tutorial camera or UI owns the click.
+        primaryLiftFlag = true;
+        primaryHoldTime = 0f;
+        interactState = false;
+        prevInteractState = false;
+        if (holdableSubject != null && holdableSubject.moving)
+            throwFlag = true;
+    }
     // Start is called before the first frame update
     void Start()
     {
@@ -216,6 +233,7 @@ public class RaycastInteractor : MonoBehaviour
 
     public void OnFire()
     {
+        if (primaryInputBlocked) return;
         Debug.Log("OnFire");
         ForceInteract();
 
@@ -225,7 +243,11 @@ public class RaycastInteractor : MonoBehaviour
 
     public void OnFireLift()
     {
+        if (primaryInputBlocked) return;
         //Debug.Log("--FireLift");
+
+        // A duplicated release callback must not turn a fresh pickup into a throw.
+        if (primaryLiftFlag) return;
 
         primaryLiftFlag = true;
 
@@ -237,13 +259,22 @@ public class RaycastInteractor : MonoBehaviour
         if (holdableSubject != null)
         {
             if (holdableSubject.dropOnKeyLift)
+            {
                 DropHoldable();
+                return;
+            }
 
 
             if (holdableSubject.moving)
             {
                 if (throwFlag)
                 {
+                    if (beforeThrow != null && beforeThrow(holdableSubject))
+                    {
+                        throwFlag = false;
+                        primaryHoldTime = 0f;
+                        return;
+                    }
                     DropHoldable();
                 }
                 else
@@ -566,6 +597,8 @@ public class RaycastInteractor : MonoBehaviour
     public void GrabHoldable()
     {
         //Pick up objects
+        throwFlag = false;
+        primaryHoldTime = 0;
         holdableSubject.Grab(this);
         previousMoveParent = holdableSubject.transform.parent;
         holdableSubject.moving = true;
