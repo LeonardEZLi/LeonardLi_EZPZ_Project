@@ -9,7 +9,22 @@ public sealed class BasketballBallAudio : MonoBehaviour
     private AudioSource[] originalFloorSources;
     private bool[] originalMuteStates;
     private Holdable holdable;
+    private Collider courtFloor;
     private float lastImpactTime = -10f;
+    private bool vrDribbling;
+    public bool VRDribbleHitFloor { get; private set; }
+
+    public void BeginVRDribble()
+    {
+        vrDribbling = true;
+        VRDribbleHitFloor = false;
+    }
+
+    public void EndVRDribble()
+    {
+        vrDribbling = false;
+        VRDribbleHitFloor = false;
+    }
 
     public void PlayDribble(float strength)
     {
@@ -21,9 +36,10 @@ public sealed class BasketballBallAudio : MonoBehaviour
             Mathf.Clamp01(strength)));
     }
 
-    public void Initialize(AudioClip clip)
+    public void Initialize(AudioClip clip, Collider floor)
     {
         floorClip = clip;
+        courtFloor = floor;
         holdable = GetComponent<Holdable>();
         AudioSource[] existing = GetComponents<AudioSource>();
         int count = 0;
@@ -49,13 +65,15 @@ public sealed class BasketballBallAudio : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (floorClip == null || impactSource == null ||
-            (holdable != null && holdable.moving) ||
-            Time.time - lastImpactTime < 0.075f) return;
         Collider other = collision.collider;
         if (other == null ||
-            other.name.IndexOf("floor", StringComparison.OrdinalIgnoreCase) < 0)
+            (other != courtFloor &&
+             other.name.IndexOf("floor", StringComparison.OrdinalIgnoreCase) < 0))
             return;
+        if (vrDribbling) VRDribbleHitFloor = true;
+        if (floorClip == null || impactSource == null ||
+            (holdable != null && holdable.moving && !vrDribbling) ||
+            Time.time - lastImpactTime < 0.075f) return;
         float speed = collision.relativeVelocity.magnitude;
         if (speed < 0.55f) return;
         lastImpactTime = Time.time;

@@ -17,6 +17,28 @@ public sealed partial class BasketballModeCoach
     private Button guideSkipButton;
     private readonly List<Behaviour> lockedVrProviders = new List<Behaviour>();
     private bool guideControlsLocked;
+    private bool vrCanvasConfigured;
+
+    private void ConfigureVRCanvas()
+    {
+        if (mode != ControlMode.VR || vrCanvasConfigured ||
+            tutorialText == null || Camera.main == null) return;
+        Canvas canvas = tutorialText.GetComponentInParent<Canvas>();
+        if (canvas == null) return;
+        RectTransform root = canvas.GetComponent<RectTransform>();
+        if (root == null) return;
+
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = Camera.main;
+        root.SetParent(Camera.main.transform, false);
+        root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
+        root.pivot = new Vector2(0.5f, 0.5f);
+        root.sizeDelta = new Vector2(1920f, 1080f);
+        root.localPosition = new Vector3(0f, 0f, 2.2f);
+        root.localRotation = Quaternion.identity;
+        root.localScale = Vector3.one * 0.0011f;
+        vrCanvasConfigured = true;
+    }
 
     private void BuildGuidePresentation()
     {
@@ -65,7 +87,8 @@ public sealed partial class BasketballModeCoach
         guideSkipButton = NewButton("Skip training", cardRect, font,
             new Color(0.14f, 0.29f, 0.37f), 0f, -127f, 250f, 56f,
             out skipLabel);
-        skipLabel.text = "SKIP TUTORIAL";
+        skipLabel.text = mode == ControlMode.VR
+            ? "B  /  SKIP TUTORIAL" : "SKIP TUTORIAL";
         guideSkipButton.onClick.AddListener(SkipGuidedTutorial);
         NewText("Controller hint", cardRect, font, 14f,
             new Color(0.57f, 0.73f, 0.78f), 0f, -171f, 720f, 26f,
@@ -184,7 +207,8 @@ public sealed partial class BasketballModeCoach
         guideBanner.SetActive(false);
         guideModalTitle.text = "YOUR COURT. YOUR START.";
         guideModalBody.text = "Learn the entrance, shot zones and every finish through guided practice.\nChoose how you want to begin.";
-        guidePrimaryLabel.text = "START TUTORIAL";
+        guidePrimaryLabel.text = mode == ControlMode.VR
+            ? "A  /  START TUTORIAL" : "START TUTORIAL";
         guidePrimaryButton.onClick.RemoveAllListeners();
         guidePrimaryButton.onClick.AddListener(BeginGuidedTutorial);
         guideSkipButton.transform.parent.gameObject.SetActive(true);
@@ -208,7 +232,8 @@ public sealed partial class BasketballModeCoach
             new Vector2(0f, -127f);
         guideModalTitle.text = GuideTitle(stage);
         guideModalBody.text = GuideIntro(stage);
-        guidePrimaryLabel.text = "CLICK HERE TO START";
+        guidePrimaryLabel.text = mode == ControlMode.VR
+            ? "PRESS A TO START" : "CLICK HERE TO START";
         guidePrimaryButton.onClick.RemoveAllListeners();
         guidePrimaryButton.onClick.AddListener(StartCurrentStep);
         LockGuideControls(true);
@@ -224,7 +249,8 @@ public sealed partial class BasketballModeCoach
             "TUTORIAL COMPLETE" : "GREAT WORK";
         guideModalBody.text = GuideSuccess(stage);
         guidePrimaryLabel.text = stage == GuideStage.FinishChallenge ?
-            "START FREE PRACTICE" : "CLICK TO CONTINUE";
+            (mode == ControlMode.VR ? "A  /  FREE PRACTICE" : "START FREE PRACTICE") :
+            (mode == ControlMode.VR ? "PRESS A TO CONTINUE" : "CLICK TO CONTINUE");
         guidePrimaryButton.onClick.RemoveAllListeners();
         guidePrimaryButton.onClick.AddListener(ContinueAfterSuccess);
         LockGuideControls(true);
@@ -256,12 +282,24 @@ public sealed partial class BasketballModeCoach
             case GuideStage.Door: return "Outside the arena, find the entrance control.\nOpen the door yourself to begin.";
             case GuideStage.CentreBall: return "Enter the court, then pick up the centre ball.\nSix spare balls are placed at the two ends of the court.";
             case GuideStage.ReserveBalls: return "Six spare balls are placed at the two ends of the court.\nTake a moment to see where they are.";
-            case GuideStage.FreeThrow: return "Move into the highlighted shooting area and make a basket.\nThen learn about the inside, mid-range and three-point areas.";
-            case GuideStage.ShotZones: return "Watch the highlighted paint, mid-range and three-point areas.\nAt each stop, the view moves from the floor to the hoop.";
-            case GuideStage.Layup: return "Pick up a ball and make a moving three-step layup.\nThen pick up another ball for a close floater.";
-            case GuideStage.Floater: return "Pick up a ball and stop close to the hoop.\nUse the normal shot control for a soft floater.";
-            case GuideStage.RunDunk: return "Pick up a ball and sprint toward the hoop for a three-step dunk.\nThen pick up another ball for a standing dunk under the rim.";
-            case GuideStage.StandingDunk: return "Take a ball directly under the near side of the rim.\nStop, then use the special finish control.";
+            case GuideStage.FreeThrow: return mode == ControlMode.VR
+                ? "Move into the highlighted shooting area. Press trigger again and raise the ball. You can bring your other controller close without pressing its trigger. Swing up toward the basket and release the shooting trigger.\nMake a basket to continue."
+                : "Move into the highlighted shooting area and make a basket.\nThen learn about the inside, mid-range and three-point areas.";
+            case GuideStage.ShotZones: return mode == ControlMode.VR
+                ? "Watch the highlighted paint, mid-range and three-point areas.\nLook down at each floor area, then up at the basket."
+                : "Watch the highlighted paint, mid-range and three-point areas.\nAt each stop, the view moves from the floor to the hoop.";
+            case GuideStage.Layup: return mode == ControlMode.VR
+                ? "Pick up a ball and press trigger again. Run toward the hoop, raise your shooting arm and release trigger while moving.\nThen pick up another ball for a close floater."
+                : "Pick up a ball and make a moving three-step layup.\nThen pick up another ball for a close floater.";
+            case GuideStage.Floater: return mode == ControlMode.VR
+                ? "Pick up another ball and stop close to the hoop. Press trigger again, gently lift your shooting hand and release during the upward motion."
+                : "Pick up a ball and stop close to the hoop.\nUse the normal shot control for a soft floater.";
+            case GuideStage.RunDunk: return mode == ControlMode.VR
+                ? "Pick up a ball, press trigger again and sprint toward the hoop with left stick click. Lift your shooting arm toward the rim and release trigger while moving.\nThen try a standing dunk."
+                : "Pick up a ball and sprint toward the hoop for a three-step dunk.\nThen pick up another ball for a standing dunk under the rim.";
+            case GuideStage.StandingDunk: return mode == ControlMode.VR
+                ? "Pick up a ball close to the rim and stop. Hold left stick click, press trigger again, lift your shooting hand toward the rim and release trigger during the lift."
+                : "Take a ball directly under the near side of the rim.\nStop, then use the special finish control.";
             case GuideStage.StartChallenge: return "Try your first 60-second challenge.\nPick up a ball and use the indicated control to begin.";
             default: return "Follow the on-screen instructions.";
         }

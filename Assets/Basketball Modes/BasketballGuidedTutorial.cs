@@ -449,17 +449,23 @@ public sealed partial class BasketballModeCoach
         trackedMake = true;
     }
 
-    private void ShowRetry()
+    private void ShowRetry(bool stillHolding = false)
     {
         if (guidePhase != GuidePhase.Active || guideBannerText == null) return;
         retryVisible = true;
         retryUntil = Time.time + 3.1f;
         guideBannerText.text = "<color=#FFAE78><b>TRY AGAIN</b></color>\n" +
-            "You can do even better this time. Pick up another ball, then try the required finish again.";
+            (mode == ControlMode.VR && stillHolding
+                ? "Keep the ball. Press trigger again, raise your shooting hand and release during an upward motion toward the rim."
+                : mode == ControlMode.VR
+                ? "Good effort. Pick up a ball, raise your shooting hand and release the trigger during an upward motion. Make the required basket to continue."
+                : "You can do even better this time. Pick up another ball, then try the required finish again.");
     }
 
     private void NotifyBallPickedUp(Holdable ball)
     {
+        if (mode == ControlMode.VR && ball != null)
+            PulseVR(ball.myRayManipulator, 0.22f, 0.045f);
         if (guidePhase == GuidePhase.Active && guideStage == GuideStage.CentreBall &&
             ball == centreBall)
             EnterGuideStage(GuideStage.ReserveBalls);
@@ -554,34 +560,92 @@ public sealed partial class BasketballModeCoach
         string[] names = { "INSIDE THE PAINT", "MID-RANGE", "THREE-POINT" };
         string[] details = {
             "In the paint, choose a floater or a standing dunk near the rim. No charge bar for either finish.",
-            "At mid-range, shoot normally or run in for a three-step layup or dunk. Standing shot charge: about ",
-            "Beyond the arc, use a normal shot only. The make rate is lower. Suggested charge: about "
+            "At mid-range, shoot normally or run in for a three-step layup or dunk. ",
+            "Beyond the arc, use a normal shot only. The make rate is lower. "
         };
         for (int i = 0; i < distances.Length; i++)
         {
             demoSpot = HoopOpening(northRim) - Vector3.forward * distances[i];
             demoSpot.y = courtFloorY + 0.06f;
             ShowGuideZone(i + 1);
-            string detail = details[i] +
-                (i == 0 ? "" : SuggestedCharge(distances[i]) + "%. Aim angle is important.");
+            string detail = details[i] + (i == 0 ? "" :
+                mode == ControlMode.Computer
+                    ? "Suggested charge: about " + SuggestedCharge(distances[i]) +
+                      "%. Aim angle is important."
+                    : "Use a faster upward and forward arm motion from farther out. Aim angle is important.");
             ShowGuideBanner(names[i], detail);
             tutorialViewTarget = demoSpot;
             tutorialViewActive = true;
-            yield return new WaitForSeconds(3.5f);
+            if (mode == ControlMode.VR)
+                ShowGuideBanner(names[i], "Look down at the highlighted floor area. " + detail);
+            if (mode == ControlMode.VR)
+                yield return WaitForVRLook(demoSpot, 2.5f, 8f);
+            else
+                yield return new WaitForSeconds(3.5f);
             tutorialViewTarget = HoopOpening(northRim) + Vector3.up * 0.1f;
-            yield return new WaitForSeconds(3.2f);
+            if (mode == ControlMode.VR)
+                ShowGuideBanner(names[i], "Now look up at the basket. " + detail);
+            if (mode == ControlMode.VR)
+                yield return WaitForVRLook(tutorialViewTarget, 2.5f, 8f);
+            else
+                yield return new WaitForSeconds(3.2f);
         }
         HideGuideZones();
         HideGuideMarker();
         ShowGuideBanner("03 / HOW THE SCOREBOARD WORKS",
+            (mode == ControlMode.VR ? "Look up at the scoreboard. " : "") +
             "TOTAL SHOTS counts attempts; TOTAL MADE counts baskets. ROUND SHOTS and ROUND MADE record shots and baskets during timed challenges and reset for a new round. The clock shows remaining time; the result appears when it ends.");
         tutorialViewTarget = northScoreboard != null
             ? northScoreboard.position + Vector3.up * 0.35f
             : new Vector3(0f, 6f, 18.1f);
-        yield return new WaitForSeconds(5.8f);
+        if (mode == ControlMode.VR)
+            yield return WaitForVRLook(tutorialViewTarget, 4f, 10f);
+        else
+            yield return new WaitForSeconds(5.8f);
         tutorialViewActive = false;
         zonePresentation = null;
         CompleteCurrentStep(GuideStage.Layup);
+    }
+
+    private IEnumerator WaitForVRLook(Vector3 target, float minimumTime, float maximumTime)
+    {
+        float elapsed = 0f;
+        float steadyTime = 0f;
+        bool continueWasDown = false;
+        bool reminderShown = false;
+        while (true)
+        {
+            float dt = Time.deltaTime;
+            elapsed += dt;
+            if (Camera.main != null)
+            {
+                Vector3 toward = target - Camera.main.transform.position;
+                bool looking = toward.sqrMagnitude > 0.01f &&
+                    Vector3.Dot(Camera.main.transform.forward, toward.normalized) >= 0.8f;
+                steadyTime = looking ? steadyTime + dt : 0f;
+            }
+            if (elapsed >= minimumTime && steadyTime >= 0.4f) break;
+            if (elapsed >= maximumTime)
+            {
+                if (!reminderShown && guideBannerText != null)
+                {
+                    guideBannerText.text += "\n<color=#FFAF78>Look toward the target, or press right A to continue.</color>";
+                    reminderShown = true;
+                }
+                rightControllers.Clear();
+                InputDevices.GetDevicesWithCharacteristics(
+                    InputDeviceCharacteristics.Right | InputDeviceCharacteristics.Controller,
+                    rightControllers);
+                bool continueDown = false;
+                foreach (UnityEngine.XR.InputDevice device in rightControllers)
+                    if (device.TryGetFeatureValue(
+                        UnityEngine.XR.CommonUsages.primaryButton, out bool pressed) && pressed)
+                        continueDown = true;
+                if (continueDown && !continueWasDown) break;
+                continueWasDown = continueDown;
+            }
+            yield return null;
+        }
     }
 
     private void UpdateTutorialView()
@@ -611,9 +675,9 @@ public sealed partial class BasketballModeCoach
         if (guidePhase != GuidePhase.Active ||
             (retryVisible && Time.time < retryUntil)) return;
         string pick = mode == ControlMode.Computer
-            ? "click the ball and release the left mouse button" : "use trigger on the ball and release";
-        string shot = mode == ControlMode.Computer
-            ? "press and release the left mouse button" : "press and release trigger";
+            ? "click the ball and release the left mouse button" :
+              "reach toward the ball, press trigger and release to carry";
+        string shot = "press and release the left mouse button";
         string sprint = mode == ControlMode.Computer ? "Shift" : "left stick click";
         switch (guideStage)
         {
@@ -635,7 +699,9 @@ public sealed partial class BasketballModeCoach
                 break;
             case GuideStage.FreeThrow:
                 ShowGuideBanner("03 / SHOOTING",
-                    "Carry the ball you picked up, or pick up another. Shoot from the highlighted area toward the far basket. Use the power suggested for your position and make one basket.");
+                    mode == ControlMode.Computer
+                    ? "Carry the ball you picked up, or pick up another. Shoot from the highlighted area toward the far basket. Use the power suggested for your position and make one basket."
+                    : "Carry the ball you picked up, or pick up another. In the highlighted area, press trigger again. Raise the ball with your shooting hand; bring your other controller close to support it without pressing its trigger. Swing both hands up toward the far basket as you release the shooting trigger. Arm speed sets shot power. Make one basket.");
                 break;
             case GuideStage.ShotZones:
                 ShowGuideBanner("03 / READ THE FLOOR",
@@ -643,23 +709,31 @@ public sealed partial class BasketballModeCoach
                 break;
             case GuideStage.Layup:
                 ShowGuideBanner("04 / THREE-STEP LAYUP",
-                    "Pick up a ball. Run toward the far rim through the highlighted area. Between 4.2 and 1.8 m, " +
-                    shot + ". No power bar; make the layup to continue.");
+                    mode == ControlMode.VR
+                    ? "Pick up a ball and press trigger again. Run toward the far rim without sprinting. In the highlighted area, raise your shooting arm toward the hoop and release trigger while moving. Make the layup to continue."
+                    : "Pick up a ball. Run toward the far rim through the highlighted area. Between 4.2 and 1.8 m, " +
+                      shot + ". No power bar; make the layup to continue.");
                 break;
             case GuideStage.Floater:
                 ShowGuideBanner("04 / CLOSE FLOATER",
-                    "Pick up another ball. Stop within 1.8 m of the far rim, then " +
-                    shot + " in the highlighted area. No power bar; make the floater to continue.");
+                    mode == ControlMode.VR
+                    ? "Pick up another ball and stop within 1.8 m of the far rim. Press trigger again, lift your shooting hand gently and release trigger during the upward motion. Make the floater to continue."
+                    : "Pick up another ball. Stop within 1.8 m of the far rim, then " +
+                      shot + " in the highlighted area. No power bar; make the floater to continue.");
                 break;
             case GuideStage.RunDunk:
                 ShowGuideBanner("05 / THREE-STEP DUNK",
                     "Pick up a ball. Hold " + sprint +
-                    " and run toward the far hoop; press and release the shot control in the highlighted area for a three-step dunk.");
+                    (mode == ControlMode.VR
+                        ? " and sprint toward the far hoop. Press trigger again; in the highlighted area, lift your shooting arm toward the rim and release trigger while moving. Make the dunk to continue."
+                        : " and run toward the far hoop; press and release the shot control in the highlighted area for a three-step dunk."));
                 break;
             case GuideStage.StandingDunk:
                 ShowGuideBanner("05 / STANDING DUNK",
                     "Pick up another ball. Stop within 1.1 m of the far rim, hold " + sprint +
-                    " and press and release the shot control in the highlighted area. Make the dunk to continue.");
+                    (mode == ControlMode.VR
+                        ? " and press trigger again. Raise your shooting hand near your head and toward the rim, then release trigger during the lift. Make the standing dunk to continue."
+                        : " and press and release the shot control in the highlighted area. Make the dunk to continue."));
                 break;
             case GuideStage.StartChallenge:
                 ShowGuideBanner("06 / FIRST TIMED ROUND",

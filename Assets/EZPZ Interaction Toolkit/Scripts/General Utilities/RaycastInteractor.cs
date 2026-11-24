@@ -76,6 +76,7 @@ public class RaycastInteractor : MonoBehaviour
     public bool throwFlag = false;//intended as the safety flag for throwing, true means you can throw;
     // Optional scene-specific finish before the normal held-object throw.
     public System.Func<Holdable, bool> beforeThrow;
+    public System.Func<RaycastInteractor, Holdable, bool> beforeGrab;
     private bool primaryInputBlocked;
 
     public void SetPrimaryInputBlocked(bool blocked)
@@ -571,6 +572,11 @@ public class RaycastInteractor : MonoBehaviour
         {
             if (!holdableSubject.moving)
             {
+                if (beforeGrab != null && !beforeGrab(this, holdableSubject))
+                {
+                    holdableSubject = null;
+                    return;
+                }
                 GrabHoldable();
             }
             else
@@ -584,8 +590,12 @@ public class RaycastInteractor : MonoBehaviour
                 else
                 {
                     Holdable newGrab = holdableSubject;
-                    holdableSubject.myRayManipulator.DropHoldable();
-
+                    RaycastInteractor previousHolder = newGrab.myRayManipulator;
+                    previousHolder.throwFlag = false;
+                    previousHolder.primaryHoldTime = 0f;
+                    previousHolder.holdableSubject = null;
+                    previousHolder.subjectRbody = null;
+                    previousHolder.previousMoveParent = null;
                     holdableSubject = newGrab;
                     GrabHoldable();
                 }
@@ -724,6 +734,21 @@ public class RaycastInteractor : MonoBehaviour
             previousMoveParent = null;
             holdableSubject = null;
         }
+    }
+
+    public void ReleaseHeldBallWithoutThrow(Holdable ball)
+    {
+        if (ball == null || holdableSubject != ball) return;
+        throwFlag = false;
+        primaryHoldTime = 0f;
+        ball.moving = false;
+        ball.myRayManipulator = null;
+        ball.transform.parent = null;
+        if (ball.noCollideOnHold)
+            Holdable.SetColliderIsTrigger(ball, false);
+        subjectRbody = null;
+        previousMoveParent = null;
+        holdableSubject = null;
     }
 
 
