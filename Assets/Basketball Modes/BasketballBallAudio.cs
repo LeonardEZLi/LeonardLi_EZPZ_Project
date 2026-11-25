@@ -13,6 +13,7 @@ public sealed class BasketballBallAudio : MonoBehaviour
     private float lastImpactTime = -10f;
     private bool vrDribbling;
     public bool VRDribbleHitFloor { get; private set; }
+    public event Action<Holdable, Collider> ShotSurfaceContact;
 
     public void BeginVRDribble()
     {
@@ -66,6 +67,9 @@ public sealed class BasketballBallAudio : MonoBehaviour
     private void OnCollisionEnter(Collision collision)
     {
         Collider other = collision.collider;
+        if (other != null && holdable != null && !holdable.moving &&
+            (other.name.Contains("Rim") || other.name.Contains("Backboard")))
+            ShotSurfaceContact?.Invoke(holdable, other);
         if (other == null ||
             (other != courtFloor &&
              other.name.IndexOf("floor", StringComparison.OrdinalIgnoreCase) < 0))

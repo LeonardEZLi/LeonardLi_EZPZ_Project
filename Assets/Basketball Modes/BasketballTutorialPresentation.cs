@@ -9,6 +9,9 @@ public sealed partial class BasketballModeCoach
 {
     private GameObject guideOverlay;
     private GameObject guideBanner;
+    private GameObject guideDirection;
+    private RectTransform guideDirectionArrow;
+    private TextMeshProUGUI guideDirectionText;
     private TextMeshProUGUI guideModalTitle;
     private TextMeshProUGUI guideModalBody;
     private TextMeshProUGUI guideBannerText;
@@ -118,6 +121,52 @@ public sealed partial class BasketballModeCoach
             font, 20f, Color.white, 0f, 0f, 860f, 128f,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         guideBanner.SetActive(false);
+        guideDirection = NewImage("Entry direction", canvas.transform,
+            new Color(0.02f, 0.16f, 0.19f, 0.96f));
+        RectTransform directionRect = (RectTransform)guideDirection.transform;
+        Center(directionRect, 490f, 76f, 0f, 145f);
+        guideDirectionArrow = (RectTransform)NewImage("Direction arrow",
+            directionRect, Color.clear).transform;
+        Center(guideDirectionArrow, 64f, 64f, -194f, 0f);
+        Color arrowColor = new Color(0.27f, 0.95f, 0.84f);
+        Center((RectTransform)NewImage("Arrow shaft", guideDirectionArrow,
+            arrowColor).transform, 35f, 6f, -7f, 0f);
+        RectTransform upper = (RectTransform)NewImage("Arrow upper edge",
+            guideDirectionArrow, arrowColor).transform;
+        Center(upper, 23f, 6f, 10f, 8f);
+        upper.localRotation = Quaternion.Euler(0f, 0f, -45f);
+        RectTransform lower = (RectTransform)NewImage("Arrow lower edge",
+            guideDirectionArrow, arrowColor).transform;
+        Center(lower, 23f, 6f, 10f, -8f);
+        lower.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        guideDirectionText = NewText("Direction and distance",
+            directionRect, font, 23f, Color.white, 38f, 0f, 375f, 58f,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        guideDirection.SetActive(false);
+    }
+
+    private void UpdateGuideDirection(Vector3 target)
+    {
+        if (guideDirection == null) return;
+        bool visible = guideStage == GuideStage.CentreBall &&
+            entryWaypoint > 0 && guidePhase == GuidePhase.Active &&
+            Camera.main != null;
+        guideDirection.SetActive(visible);
+        if (!visible) return;
+        Vector3 toward = target - Camera.main.transform.position;
+        toward.y = 0f;
+        Vector3 forward = Camera.main.transform.forward;
+        forward.y = 0f;
+        Vector3 right = Camera.main.transform.right;
+        right.y = 0f;
+        float side = Vector3.Dot(right.normalized, toward.normalized);
+        float ahead = Vector3.Dot(forward.normalized, toward.normalized);
+        float arrowAngle = ahead < -0.25f ? -90f :
+            side > 0.28f ? 0f : side < -0.28f ? 180f : 90f;
+        guideDirectionArrow.localRotation = Quaternion.Euler(0f, 0f, arrowAngle);
+        guideDirectionText.text =
+            (entryWaypoint == 1 ? "CORRIDOR EXIT" : "COURT ENTRANCE") +
+            "   " + Mathf.RoundToInt(toward.magnitude) + " m";
     }
 
     private static GameObject NewImage(string title, Transform parent, Color tint)
@@ -279,12 +328,14 @@ public sealed partial class BasketballModeCoach
     {
         switch (stage)
         {
-            case GuideStage.Door: return "Outside the arena, find the entrance control.\nOpen the door yourself to begin.";
+            case GuideStage.Door: return mode == ControlMode.Computer
+                ? "Outside the arena, find the button on the door.\nClick it with the left mouse button. The door closes automatically."
+                : "Outside the arena, find the button on the door.\nPress it with your VR trigger. The door closes automatically.";
             case GuideStage.CentreBall: return "Enter the court, then pick up the centre ball.\nSix spare balls are placed at the two ends of the court.";
             case GuideStage.ReserveBalls: return "Six spare balls are placed at the two ends of the court.\nTake a moment to see where they are.";
             case GuideStage.FreeThrow: return mode == ControlMode.VR
-                ? "Move into the highlighted shooting area. Press trigger again and raise the ball. You can bring your other controller close without pressing its trigger. Swing up toward the basket and release the shooting trigger.\nMake a basket to continue."
-                : "Move into the highlighted shooting area and make a basket.\nThen learn about the inside, mid-range and three-point areas.";
+                ? "Move into the highlighted shooting area. Aim at the basket, press trigger again and swing upward. Hand speed moves the power marker; try to release while it is in the green zone. If a shot misses, feedback will help you adjust your next one.\nMake a basket to continue."
+                : "Move into the highlighted shooting area and aim at the basket. Hold the left mouse button and try to release while the power marker is in the green zone. Its position and width change with distance. If a shot misses, feedback will help you adjust your next one.\nMake a basket to continue.";
             case GuideStage.ShotZones: return mode == ControlMode.VR
                 ? "Watch the highlighted paint, mid-range and three-point areas.\nLook down at each floor area, then up at the basket."
                 : "Watch the highlighted paint, mid-range and three-point areas.\nAt each stop, the view moves from the floor to the hoop.";
@@ -295,11 +346,11 @@ public sealed partial class BasketballModeCoach
                 ? "Pick up another ball and stop close to the hoop. Press trigger again, gently lift your shooting hand and release during the upward motion."
                 : "Pick up a ball and stop close to the hoop.\nUse the normal shot control for a soft floater.";
             case GuideStage.RunDunk: return mode == ControlMode.VR
-                ? "Pick up a ball, press trigger again and sprint toward the hoop with left stick click. Lift your shooting arm toward the rim and release trigger while moving.\nThen try a standing dunk."
-                : "Pick up a ball and sprint toward the hoop for a three-step dunk.\nThen pick up another ball for a standing dunk under the rim.";
+                ? "Pick up a ball and press trigger again. Press and hold the left stick button (L3) to sprint toward the hoop. Lift your shooting arm toward the rim and release trigger while moving.\nThen try a standing dunk."
+                : "Pick up a ball. Hold Shift to sprint toward the hoop for a three-step dunk.\nThen pick up another ball for a standing dunk under the rim; hold Shift there too.";
             case GuideStage.StandingDunk: return mode == ControlMode.VR
-                ? "Pick up a ball close to the rim and stop. Hold left stick click, press trigger again, lift your shooting hand toward the rim and release trigger during the lift."
-                : "Take a ball directly under the near side of the rim.\nStop, then use the special finish control.";
+                ? "Pick up a ball close to the rim and stop. Press and hold the left stick button (L3), press trigger again, lift your shooting hand toward the rim and release trigger during the lift."
+                : "Take a ball directly under the near side of the rim.\nStop, hold Shift, then use the shot control to dunk.";
             case GuideStage.StartChallenge: return "Try your first 60-second challenge.\nPick up a ball and use the indicated control to begin.";
             default: return "Follow the on-screen instructions.";
         }
@@ -360,5 +411,6 @@ public sealed partial class BasketballModeCoach
         LockGuideControls(false);
         if (guideOverlay != null) Destroy(guideOverlay);
         if (guideBanner != null) Destroy(guideBanner);
+        if (guideDirection != null) Destroy(guideDirection);
     }
 }

@@ -210,7 +210,7 @@ public sealed partial class BasketballModeCoach
             return;
         }
         if (next == GuideStage.Door && doorObject != null)
-            SetGuideTarget(new Vector3(-2.9f, 0f, -38.15f));
+            SetGuideTarget(new Vector3(-1.55f, 0f, -36f));
         else if (next == GuideStage.CentreBall)
         {
             entryWaypoint = 1;
@@ -560,8 +560,8 @@ public sealed partial class BasketballModeCoach
         string[] names = { "INSIDE THE PAINT", "MID-RANGE", "THREE-POINT" };
         string[] details = {
             "In the paint, choose a floater or a standing dunk near the rim. No charge bar for either finish.",
-            "At mid-range, shoot normally or run in for a three-step layup or dunk. ",
-            "Beyond the arc, use a normal shot only. The make rate is lower. "
+            "At mid-range, aim at the basket when shooting, or run in for a layup or dunk. ",
+            "Beyond the arc, aim at the basket and use the narrower green power zone. The make rate is lower. "
         };
         for (int i = 0; i < distances.Length; i++)
         {
@@ -570,9 +570,9 @@ public sealed partial class BasketballModeCoach
             ShowGuideZone(i + 1);
             string detail = details[i] + (i == 0 ? "" :
                 mode == ControlMode.Computer
-                    ? "Suggested charge: about " + SuggestedCharge(distances[i]) +
-                      "%. Aim angle is important."
-                    : "Use a faster upward and forward arm motion from farther out. Aim angle is important.");
+                    ? "Green power centre: about " + SuggestedCharge(distances[i]) +
+                      "%. Your aim angle is important."
+                    : "Use a faster upward and forward arm motion from farther out. Your aim angle is important.");
             ShowGuideBanner(names[i], detail);
             tutorialViewTarget = demoSpot;
             tutorialViewActive = true;
@@ -678,19 +678,20 @@ public sealed partial class BasketballModeCoach
             ? "click the ball and release the left mouse button" :
               "reach toward the ball, press trigger and release to carry";
         string shot = "press and release the left mouse button";
-        string sprint = mode == ControlMode.Computer ? "Shift" : "left stick click";
+        string sprint = mode == ControlMode.Computer
+            ? "Shift" : "the left stick button (L3)";
         switch (guideStage)
         {
             case GuideStage.Door:
                 ShowGuideBanner("01 / OPEN THE ENTRANCE",
-                    "Outside the arena, look at the entrance control and press " +
-                    (mode == ControlMode.Computer ? "F" : "trigger") +
-                    " to open the door.");
+                    "Outside the arena, look at the button on the door and press " +
+                    (mode == ControlMode.Computer ? "the left mouse button" : "trigger") +
+                    ". The door closes automatically after you pass.");
                 break;
             case GuideStage.CentreBall:
                 ShowGuideBanner(entryWaypoint != 0 ? "02 / ENTER THE COURT" :
                     "02 / PICK UP THE BALL", entryWaypoint != 0
-                    ? "Follow the marked positions to enter the court."
+                    ? "Follow the arrow in your view to enter the court."
                     : "Find the ball at centre court, then " + pick + ". Picking it up reveals the six spare balls.");
                 break;
             case GuideStage.ReserveBalls:
@@ -700,8 +701,8 @@ public sealed partial class BasketballModeCoach
             case GuideStage.FreeThrow:
                 ShowGuideBanner("03 / SHOOTING",
                     mode == ControlMode.Computer
-                    ? "Carry the ball you picked up, or pick up another. Shoot from the highlighted area toward the far basket. Use the power suggested for your position and make one basket."
-                    : "Carry the ball you picked up, or pick up another. In the highlighted area, press trigger again. Raise the ball with your shooting hand; bring your other controller close to support it without pressing its trigger. Swing both hands up toward the far basket as you release the shooting trigger. Arm speed sets shot power. Make one basket.");
+                    ? "Carry a ball into the highlighted area. Aim toward the far basket, hold the left mouse button and try to release while the marker is in the green zone. Its position changes with distance. If you miss, use the feedback to adjust your next shot. Make one basket."
+                    : "Carry a ball into the highlighted area. Aim toward the far basket and press trigger again. Raise the ball, then swing your shooting hand upward and release trigger. Hand speed moves the power marker; try to release while it is in the green zone. If you miss, use the feedback to adjust your next shot. Make one basket.");
                 break;
             case GuideStage.ShotZones:
                 ShowGuideBanner("03 / READ THE FLOOR",
@@ -757,9 +758,7 @@ public sealed partial class BasketballModeCoach
 
     private int SuggestedCharge(float distance)
     {
-        float fraction = Mathf.Lerp(0.66f, 1f,
-            Mathf.InverseLerp(1.8f, deepThreeRange, distance));
-        return 5 * Mathf.RoundToInt(100f * fraction / 5f);
+        return 5 * Mathf.RoundToInt(GreenCenter(distance) * 20f);
     }
 
     private void CreateGuideMarker()
@@ -974,12 +973,13 @@ public sealed partial class BasketballModeCoach
             foreach (LineRenderer ring in reserveRings) ring.enabled = false;
         Vector3 center = guideTarget;
         center.y = guideStage == GuideStage.Door ? 0.045f : courtFloorY + 0.045f;
-        guideEntryBeacon.enabled = entryWaypoint == 2;
+        guideEntryBeacon.enabled = entryWaypoint == 1 || entryWaypoint == 2;
         if (guideEntryBeacon.enabled)
         {
             guideEntryBeacon.SetPosition(0, center);
-            guideEntryBeacon.SetPosition(1, center + Vector3.up * 1.45f);
+            guideEntryBeacon.SetPosition(1, center + Vector3.up * 2.2f);
         }
+        UpdateGuideDirection(center);
         float markerRadius = 0.27f;
         for (int i = 0; i < guideRing.positionCount; i++)
         {
@@ -1071,6 +1071,7 @@ public sealed partial class BasketballModeCoach
     private void HideGuideMarker()
     {
         if (guideMarker != null) guideMarker.SetActive(false);
+        if (guideDirection != null) guideDirection.SetActive(false);
     }
 
     private void HideGuideText()

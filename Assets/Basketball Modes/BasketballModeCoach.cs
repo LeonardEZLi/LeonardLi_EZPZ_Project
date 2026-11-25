@@ -91,6 +91,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
     private bool vrCapsuleConfigured;
     private StarterAssets.FirstPersonController computerController;
     private Transform activeAimRim;
+    private Transform northBackboard;
+    private Transform southBackboard;
     private bool activeFloaterAim;
     private AudioSource footstepSource;
     private AudioSource releaseSource;
@@ -123,6 +125,10 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private void Start()
     {
+        GameObject northBoard = GameObject.Find("North Backboard");
+        GameObject southBoard = GameObject.Find("South Backboard");
+        northBackboard = northBoard != null ? northBoard.transform : null;
+        southBackboard = southBoard != null ? southBoard.transform : null;
         GameObject courtFloor = GameObject.Find("Floor Collider");
         Collider floorCollider = courtFloor != null ? courtFloor.GetComponent<Collider>() : null;
         balls = FindObjectsByType<Holdable>();
@@ -202,6 +208,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             challengeGate.onSuccessfulExecute.AddListener(OnTrainingStarted);
         ConfigureVRCanvas();
         InitializeGuidedTutorial();
+        CreateShotMeter();
+        InitializeShotFeedback();
         UpdateZone();
     }
 
@@ -222,6 +230,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         ReleaseGuidedBall();
         foreach (Image bar in throwBars)
             if (bar != null) bar.enabled = true;
+        if (shotMeterRoot != null) shotMeterRoot.SetActive(false);
     }
 
     private void OnDestroy()
@@ -240,6 +249,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             challengeGate.onSuccessfulExecute.RemoveListener(OnTrainingStarted);
         if (footstepSource != null) Destroy(footstepSource.gameObject);
         if (releaseSource != null) Destroy(releaseSource.gameObject);
+        if (shotMeterRoot != null) Destroy(shotMeterRoot);
+        CleanupShotFeedback();
     }
 
     private void OnTrainingStarted()
@@ -273,6 +284,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
         UpdateTrainingRestart();
         UpdateThrowBars();
+        UpdateShotFeedback();
         UpdateGuidedTutorial();
         UpdateZone();
     }
@@ -579,17 +591,18 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         bool assisted = rim != null &&
             (IsVeryClose(position, rim) ||
              (IsInFinishHalfCircle(position, rim) && IsApproachingHoop()));
-        bool carryingBall = false;
+        Holdable carriedBall = null;
         foreach (Holdable ball in releaseListeners.Keys)
             if (ball != null && ball.moving && ball.myRayManipulator != null)
             {
-                carryingBall = true;
+                carriedBall = ball;
                 break;
             }
-        bool show = mode != ControlMode.VR &&
-            !(finishingShot || finishingDunk || (carryingBall && assisted));
         foreach (Image bar in throwBars)
-            if (bar != null) bar.enabled = show;
+            if (bar != null) bar.enabled = false;
+        UpdateShotMeter(carriedBall != null ? carriedBall.myRayManipulator : null,
+            carriedBall, rim, carriedBall != null && !assisted &&
+            !finishingShot && !finishingDunk);
     }
 
     private void UpdateDribble()
@@ -985,7 +998,14 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private bool TryHandleShot(Holdable ball)
     {
-        if (mode != ControlMode.VR) return TryDunkOnShot(ball);
+        if (mode != ControlMode.VR)
+        {
+            if (TryDunkOnShot(ball)) return true;
+            RaycastInteractor desktop = ball != null ? ball.myRayManipulator : null;
+            return desktop != null && TryMeterShot(ball,
+                MeterPower(desktop, ball),
+                Camera.main != null ? Camera.main.transform.forward : Vector3.forward);
+        }
         if (ball == null || !ball.moving || ball.myRayManipulator == null)
             return false;
         RaycastInteractor interactor = ball.myRayManipulator;
@@ -1073,6 +1093,19 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         if (TryDunkOnShot(ball)) return true;
 
         bool assisted = close || runningFinish;
+        if (!assisted)
+        {
+            Transform hand = interactor.rayPointer != null ?
+                interactor.rayPointer : interactor.transform;
+            Vector3 aim = hand.forward;
+            Vector3 horizontal = Vector3.ProjectOnPlane(handVelocity, Vector3.up);
+            if (horizontal.sqrMagnitude > 0.16f &&
+                Vector3.Dot(horizontal.normalized,
+                    Vector3.ProjectOnPlane(aim, Vector3.up).normalized) > 0f)
+                aim = Vector3.Slerp(aim, horizontal.normalized, 0.35f);
+            return TryMeterShot(ball,
+                Mathf.Clamp01((handVelocity.magnitude - 0.25f) / 3.0f), aim);
+        }
         Vector3 releasePosition = ball.transform.position;
         Rigidbody body = ball.GetComponent<Rigidbody>();
         vrFinishHand = assisted ?
@@ -1093,11 +1126,6 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             body.angularVelocity = Vector3.zero;
             body.isKinematic = true;
             body.useGravity = false;
-        }
-        if (!assisted && body != null)
-        {
-            body.linearVelocity = VRShotVelocity(interactor, releasePosition, rim,
-                handVelocity, playerVelocity);
         }
         return true;
     }
@@ -1354,6 +1382,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         pickupPositions.Remove(ball);
         heldRestLocalPositions.Remove(ball);
         if (!wasHeld) return;
+        RegisterShotFeedback(ball);
         if (requestedDunk != ball && (finishingDunk || finishingShot))
         {
             PlayReleaseSound(ball.transform.position);
@@ -1777,13 +1806,14 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
              inward <= cornerDepth);
     }
 
-    private static bool IsValidPosition(Vector3 position, Transform rim)
+    private bool IsValidPosition(Vector3 position, Transform rim)
     {
         if (Mathf.Abs(position.x) > 7.62f || Mathf.Abs(position.z) > 14.325f)
             return false;
-        // Reject the space behind the actual hoop opening.
-        float openingZ = rim.position.z - Mathf.Sign(rim.position.z) * 0.29f;
-        return Mathf.Sign(rim.position.z) * (position.z - openingZ) <= 0.05f;
+        Transform board = rim == northRim ? northBackboard : southBackboard;
+        float boardZ = board != null ? board.position.z :
+            rim.position.z + Mathf.Sign(rim.position.z) * 0.38f;
+        return Mathf.Sign(rim.position.z) * (position.z - boardZ) <= 0.05f;
     }
 
     private static float PlanarDistance(Vector3 a, Vector3 b)
@@ -1806,9 +1836,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         if (rim == null) return;
         float distance = PlanarDistance(position, HoopOpening(rim));
         string normal = mode == ControlMode.Computer
-            ? "SHOT  |  SUGGESTED CHARGE " + SuggestedCharge(distance) + "%"
-            : "SHOT  |  ARM SPEED " + (distance < 4f ? "GENTLE" :
-                distance < 7f ? "MODERATE" : "STRONG");
+            ? "SHOT  |  GREEN POWER " + SuggestedCharge(distance) + "%"
+            : "SHOT  |  GREEN ARM POWER " + SuggestedCharge(distance) + "%";
         if (position.z < -14.325f &&
             (guideStage == GuideStage.Choice || guideStage == GuideStage.Door ||
              guideStage == GuideStage.CentreBall))
@@ -1852,9 +1881,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         }
         else
         {
-            zoneText.text = mode == ControlMode.Computer
-                ? "DEEP THREE / VERY LOW\nSHOT  |  CHARGE NEAR MAXIMUM"
-                : "DEEP THREE / VERY LOW\nSHOT  |  STRONG ARM SWING";
+            zoneText.text = "DEEP THREE / VERY LOW\nSHOT  |  NO GREEN ZONE; NARROW YELLOW";
             zoneText.color = new Color(1f, 0.42f, 0.4f);
         }
     }

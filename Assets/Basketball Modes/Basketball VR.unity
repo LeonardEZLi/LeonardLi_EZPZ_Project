@@ -44324,8 +44324,8 @@ Transform:
   m_GameObject: {fileID: 9700000000}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2.9, y: 1.4, z: -36.9}
-  m_LocalScale: {x: 0.65, y: 0.34, z: 0.1}
+  m_LocalPosition: {x: -1.55, y: 1.36, z: -34.41}
+  m_LocalScale: {x: 0.28, y: 0.28, z: 0.08}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8100000001}
@@ -44422,25 +44422,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   onPrimaryInteract:
     m_PersistentCalls:
-      m_Calls: []
-  onPrimaryInteractLift:
-    m_PersistentCalls:
-      m_Calls: []
-  onSecondaryInteract:
-    m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 9840000002}
-        m_TargetAssemblyTypeName: ItemActiveToggle, Assembly-CSharp
-        m_MethodName: Toggle
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
       - m_Target: {fileID: 9946000000}
         m_TargetAssemblyTypeName: UnityEngine.AudioSource, UnityEngine
         m_MethodName: Play
@@ -44453,6 +44435,24 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+      - m_Target: {fileID: 9840000003}
+        m_TargetAssemblyTypeName: BasketballDoorControl, Assembly-CSharp
+        m_MethodName: Open
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  onPrimaryInteractLift:
+    m_PersistentCalls:
+      m_Calls: []
+  onSecondaryInteract:
+    m_PersistentCalls:
+      m_Calls: []
   onSecondaryInteractLift:
     m_PersistentCalls:
       m_Calls: []
@@ -44462,7 +44462,7 @@ MonoBehaviour:
   onHoverExit:
     m_PersistentCalls:
       m_Calls: []
-  hoverText: Look at the door button and press [F] to open or close the door
+  hoverText: Press the door button to open it
   customTouchDistance: 3
   heldText: 
   restrictSecondaryToHeldOnly: 0
@@ -46480,6 +46480,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9840000001}
   - component: {fileID: 9840000002}
+  - component: {fileID: 9840000003}
   m_Layer: 0
   m_Name: Door Control
   m_TagString: Untagged
@@ -46517,6 +46518,22 @@ MonoBehaviour:
   subject: {fileID: 9810000000}
   defaultState: 1
   syncStateObject: {fileID: 0}
+--- !u!114 &9840000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9840000000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d5398c563584397948fab668fa85317, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  door: {fileID: 9810000000}
+  outsideButton: {fileID: 9700000000}
+  insideButton: {fileID: 9840000019}
+  openDuration: 6
 --- !u!1 &9840000007
 GameObject:
   m_ObjectHideFlags: 0
@@ -46534,7 +46551,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &9840000008
 Transform:
   m_ObjectHideFlags: 0
@@ -46624,7 +46641,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &9840000012
 RectTransform:
   m_ObjectHideFlags: 0
@@ -46805,7 +46822,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &9840000016
 Transform:
   m_ObjectHideFlags: 0
@@ -46908,8 +46925,8 @@ Transform:
   m_GameObject: {fileID: 9840000019}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2.1, y: 1.35, z: -33.15}
-  m_LocalScale: {x: 0.65, y: 0.34, z: 0.1}
+  m_LocalPosition: {x: -1.55, y: 1.36, z: -33.99}
+  m_LocalScale: {x: 0.28, y: 0.28, z: 0.08}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8100000001}
@@ -46947,7 +46964,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: b189fc0ec06715f408d1652d6728d309, type: 2}
+  - {fileID: 2100000, guid: 17f31dfca02d8614baa9bdb08dcde7ac, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -47006,25 +47023,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   onPrimaryInteract:
     m_PersistentCalls:
-      m_Calls: []
-  onPrimaryInteractLift:
-    m_PersistentCalls:
-      m_Calls: []
-  onSecondaryInteract:
-    m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 9840000002}
-        m_TargetAssemblyTypeName: ItemActiveToggle, Assembly-CSharp
-        m_MethodName: Toggle
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
       - m_Target: {fileID: 9946000001}
         m_TargetAssemblyTypeName: UnityEngine.AudioSource, UnityEngine
         m_MethodName: Play
@@ -47037,6 +47036,24 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+      - m_Target: {fileID: 9840000003}
+        m_TargetAssemblyTypeName: BasketballDoorControl, Assembly-CSharp
+        m_MethodName: Open
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  onPrimaryInteractLift:
+    m_PersistentCalls:
+      m_Calls: []
+  onSecondaryInteract:
+    m_PersistentCalls:
+      m_Calls: []
   onSecondaryInteractLift:
     m_PersistentCalls:
       m_Calls: []
@@ -47046,7 +47063,7 @@ MonoBehaviour:
   onHoverExit:
     m_PersistentCalls:
       m_Calls: []
-  hoverText: Look at the door button and press [F] to open or close the door
+  hoverText: Press the door button to open it
   customTouchDistance: 3
   heldText: 
   restrictSecondaryToHeldOnly: 0
@@ -59423,7 +59440,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "VR / CONTROLS\nLeft stick  Move   |   Right stick  Turn\nReach ball + trigger  Pick up; release to carry\nMove + push hand down  Dribble; catch the rebound\nMissed the catch? Reach down and pick up again\nTrigger again + raise ball  Prepare shot\nOptional off-hand near ball supports shot\nSwing up + release trigger  Shoot (arm speed = power)\nRun to hoop + shoot  3-step layup\nSprint + shoot  3-step dunk\nClose to rim + shoot  Floater\nClose + sprint + shoot  Standing dunk\nLeft X  Start / replay 60s challenge"
+  m_text: "VR / CONTROLS\nLeft stick  Move   |   Right stick  Turn\nTrigger on door button  Open (closes automatically)\nReach ball + trigger  Pick up; release to carry\nMove + push hand down  Dribble; catch the rebound\nMissed the catch? Reach down and pick up again\nTrigger again + raise ball  Prepare shot\nOptional off-hand near ball supports shot\nAim toward hoop; swing up + release trigger  Shoot\nHand speed sets power: green certain, yellow medium, red low\nRun to hoop + shoot  3-step layup\nSprint + shoot  3-step dunk\nClose to rim + shoot  Floater\nClose + sprint + shoot  Standing dunk\nLeft X  Start / replay 60s challenge"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
