@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 8a297b8114d450a41bb19dee11c42082
+timeCreated: 1500117979
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 17152
+  packageName: Basketball Player
+  packageVersion: 1.01
+  assetPath: Assets/thirdmotion/characters/basketballplayer/Materials/bp_body_diffuse_texture.mat
+  uploadId: 191652

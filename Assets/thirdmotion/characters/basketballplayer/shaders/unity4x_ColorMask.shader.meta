@@ -1,0 +1,12 @@
+fileFormatVersion: 2
+guid: a07e2d651e0aaeb4d81aa845c031f712
+ShaderImporter:
+  defaultTextures: []
+  userData: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 17152
+  packageName: Basketball Player
+  packageVersion: 1.01
+  assetPath: Assets/thirdmotion/characters/basketballplayer/shaders/unity4x_ColorMask.shader
+  uploadId: 191652

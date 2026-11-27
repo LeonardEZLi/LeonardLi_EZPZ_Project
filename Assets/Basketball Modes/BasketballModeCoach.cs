@@ -132,6 +132,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         GameObject courtFloor = GameObject.Find("Floor Collider");
         Collider floorCollider = courtFloor != null ? courtFloor.GetComponent<Collider>() : null;
         balls = FindObjectsByType<Holdable>();
+        EnsureFiveReserveBallsPerEnd();
+        balls = FindObjectsByType<Holdable>();
         foreach (Holdable ball in balls)
         {
             if (ball == null || !ball.name.StartsWith("Ball ")) continue;
@@ -162,8 +164,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         }
         else if (Camera.main != null)
         {
-            // Move the XR camera's parent, leaving headset tracking untouched.
-            viewLiftTarget = Camera.main.transform.parent;
+            // XR owns camera height and tracking offsets throughout assisted finishes.
+            viewLiftTarget = null;
             movementController = Camera.main.GetComponentInParent<CharacterController>();
             if (movementController != null) movementOrigin = movementController.transform;
         }
@@ -210,12 +212,19 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         InitializeGuidedTutorial();
         CreateShotMeter();
         InitializeShotFeedback();
+        InitializeCourtHud();
+        InitializeCourtAssistants();
         UpdateZone();
     }
 
     private void OnDisable()
     {
         StopDribble();
+        if (mode == ControlMode.Computer)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
         if (vrCapsuleConfigured && movementController != null)
         {
             movementController.center = vrCapsuleBaseCenter;
@@ -245,6 +254,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             }
         foreach (KeyValuePair<Holdable, UnityAction> pair in releaseListeners)
             if (pair.Key != null) pair.Key.onDrop.RemoveListener(pair.Value);
+        CleanupCourtHud();
+        CleanupCourtAssistants();
         if (challengeGate != null)
             challengeGate.onSuccessfulExecute.RemoveListener(OnTrainingStarted);
         if (footstepSource != null) Destroy(footstepSource.gameObject);
@@ -260,6 +271,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private void Update()
     {
+        UpdateCourtAssistants();
         if (mode == ControlMode.VR) UpdateVRHandSamples();
         Vector3 currentPosition = ApproachPosition();
         float moveSpeed = PlanarDistance(currentPosition, previousApproachPosition) /
@@ -295,9 +307,9 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         if (mode == ControlMode.VR && !vrCanvasConfigured)
             ConfigureVRCanvas();
         UpdateFinishAim();
-        UpdateTutorialView();
         KeepComputerBallAboveFloor();
         UpdateDribble();
+        UpdateCourtHud();
     }
 
     private void KeepComputerBallAboveFloor()
@@ -389,7 +401,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         if (mode == ControlMode.VR && Camera.main != null)
         {
             Vector3 position = Camera.main.transform.position;
-            position.y = movementOrigin != null ? movementOrigin.position.y : courtFloorY;
+            position.y = courtFloorY;
             return position;
         }
         return movementOrigin != null ? movementOrigin.position : ViewPosition();
@@ -429,7 +441,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             currentRadialSpeed = radialSpeed;
             towardSpeed = Mathf.Lerp(towardSpeed, radialSpeed,
                 1f - Mathf.Exp(-12f * dt));
-            approachTime = towardSpeed >= 0.55f
+            const float approachThreshold = 0.55f;
+            approachTime = towardSpeed >= approachThreshold
                 ? Mathf.Min(approachTime + dt, 0.5f)
                 : Mathf.Max(approachTime - 2f * dt, 0f);
         }
@@ -584,6 +597,18 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
                 device.SendHapticImpulse(0, Mathf.Clamp01(strength), duration);
     }
 
+    private void PulseAllVR(float strength, float duration)
+    {
+        if (mode != ControlMode.VR) return;
+        hapticControllers.Clear();
+        InputDevices.GetDevicesWithCharacteristics(
+            InputDeviceCharacteristics.Controller, hapticControllers);
+        foreach (InputDevice device in hapticControllers)
+            if (device.TryGetHapticCapabilities(out HapticCapabilities capabilities) &&
+                capabilities.supportsImpulse && capabilities.numChannels > 0)
+                device.SendHapticImpulse(0, Mathf.Clamp01(strength), duration);
+    }
+
     private void UpdateThrowBars()
     {
         Vector3 position = ViewPosition();
@@ -607,11 +632,6 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private void UpdateDribble()
     {
-        if (mode == ControlMode.VR)
-        {
-            UpdateVRDribble();
-            return;
-        }
         Holdable candidate = null;
         if (!finishingShot && !finishingDunk)
         {
@@ -660,6 +680,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             if (audio != null)
                 audio.PlayDribble(Mathf.InverseLerp(0.2f, 4.5f, currentMoveSpeed));
         }
+        if (mode == ControlMode.VR && dribblePhase < previous)
+            PulseVR(activeDribbleBall.myRayManipulator, 0.12f, 0.025f);
     }
 
     private void UpdateVRDribble()
@@ -932,7 +954,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             {
                 float dt = Time.deltaTime;
                 elapsed += dt;
-                if (movementController != null && movementController.enabled)
+                if (mode == ControlMode.Computer && movementController != null &&
+                    movementController.enabled)
                 {
                     Vector3 toward = HoopOpening(rim) - ApproachPosition();
                     toward.y = 0f;
@@ -1015,97 +1038,25 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             return true;
         }
         if (activeDribbleBall == ball || vrDribbleBall == ball) StopDribble();
-        Vector3 handVelocity = Vector3.zero;
-        Vector3 playerVelocity = Vector3.zero;
-        bool raisedBall = false;
-        if (vrHandSamples.TryGetValue(interactor, out var samples) && samples.Count >= 2)
-        {
-            VRHandSample first = default;
-            VRHandSample last = default;
-            bool hasCurrentBallSample = false;
-            foreach (VRHandSample sample in samples)
-            {
-                if (sample.heldBall != ball) continue;
-                raisedBall |= sample.hand.y >= sample.head.y - 0.75f;
-                if (sample.time < Time.time - 0.14f) continue;
-                if (!hasCurrentBallSample) first = sample;
-                last = sample;
-                hasCurrentBallSample = true;
-            }
-            float duration = hasCurrentBallSample ? last.time - first.time : 0f;
-            if (duration >= 0.025f)
-            {
-                playerVelocity = (last.player - first.player) / duration;
-                handVelocity = (last.hand - first.hand) / duration - playerVelocity;
-                if (handVelocity.magnitude > 7f || playerVelocity.magnitude > 8f)
-                    handVelocity = Vector3.zero;
-            }
-        }
-
-        foreach (RaycastInteractor support in shotInteractors)
-        {
-            if (support == null || support == interactor ||
-                support.holdableSubject != null ||
-                !vrHandSamples.TryGetValue(support, out var supportSamples) ||
-                supportSamples.Count < 2) continue;
-            VRHandSample firstSupport = default;
-            VRHandSample lastSupport = default;
-            foreach (VRHandSample sample in supportSamples)
-            {
-                if (sample.time < Time.time - 0.13f) continue;
-                if (firstSupport.time == 0f) firstSupport = sample;
-                lastSupport = sample;
-            }
-            float supportDuration = lastSupport.time - firstSupport.time;
-            if (supportDuration < 0.025f ||
-                Vector3.Distance(lastSupport.hand, ball.transform.position) > 0.42f)
-                continue;
-            Vector3 supportVelocity =
-                (lastSupport.hand - firstSupport.hand -
-                 (lastSupport.player - firstSupport.player)) / supportDuration;
-            if (supportVelocity.y > 0.1f && handVelocity.sqrMagnitude > 0.01f &&
-                Vector3.Dot(supportVelocity.normalized, handVelocity.normalized) > 0.4f)
-                handVelocity = Vector3.Lerp(handVelocity, supportVelocity, 0.2f);
-            break;
-        }
-
         Vector3 view = ViewPosition();
         Transform rim = NearestRim(view);
         bool close = rim != null && IsVeryClose(view, rim);
         bool runningFinish = rim != null && IsInFinishHalfCircle(view, rim) &&
             IsApproachingHoop();
-        bool dunk = SprintHeld() && (close || runningFinish);
-        float minimumHeight = view.y - (dunk ? 0.55f : 0.8f);
-        float minimumRise = dunk ? 0.08f : runningFinish ? 0.10f : 0.12f;
-        bool validGesture = handVelocity.magnitude >= vrMinimumHandSpeed &&
-            handVelocity.y >= minimumRise &&
-            ball.transform.position.y >= minimumHeight && raisedBall;
-        if (!validGesture)
-        {
-            StartCoroutine(RearmVRShot(interactor, ball));
-            if (guideStage == GuideStage.FreeThrow || guideStage == GuideStage.Layup ||
-                guideStage == GuideStage.Floater || guideStage == GuideStage.RunDunk ||
-                guideStage == GuideStage.StandingDunk)
-                ShowRetry(true);
-            return true;
-        }
-        PulseVR(interactor, 0.18f, 0.035f);
-        if (TryDunkOnShot(ball)) return true;
-
         bool assisted = close || runningFinish;
         if (!assisted)
         {
-            Transform hand = interactor.rayPointer != null ?
-                interactor.rayPointer : interactor.transform;
-            Vector3 aim = hand.forward;
-            Vector3 horizontal = Vector3.ProjectOnPlane(handVelocity, Vector3.up);
-            if (horizontal.sqrMagnitude > 0.16f &&
-                Vector3.Dot(horizontal.normalized,
-                    Vector3.ProjectOnPlane(aim, Vector3.up).normalized) > 0f)
-                aim = Vector3.Slerp(aim, horizontal.normalized, 0.35f);
-            return TryMeterShot(ball,
-                Mathf.Clamp01((handVelocity.magnitude - 0.25f) / 3.0f), aim);
+            Transform aimHand = VRAimTransform(interactor);
+            Vector3 aim = aimHand != null ? aimHand.forward :
+                Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            PulseVR(interactor, 0.18f, 0.035f);
+            return TryMeterShot(ball, MeterPower(interactor, ball), aim);
         }
+
+        // Close finishes use the same position/movement decision as desktop.
+        // Releasing the shot control is sufficient; no extra VR gesture gate.
+        PulseVR(interactor, 0.18f, 0.035f);
+
         Vector3 releasePosition = ball.transform.position;
         Rigidbody body = ball.GetComponent<Rigidbody>();
         vrFinishHand = assisted ?
@@ -1208,6 +1159,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private bool TryDunkOnShot(Holdable ball)
     {
+        if (mode == ControlMode.VR) return false;
         if (guidePhase != GuidePhase.Active && guidePhase != GuidePhase.Finished)
             return false;
         if (guideStage == GuideStage.ReserveBalls || guideStage == GuideStage.ShotZones ||
@@ -1420,7 +1372,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private void StartViewLift(float height, float rise, float hang, float fall)
     {
-        if (viewLiftTarget == null) return;
+        if (mode == ControlMode.VR || viewLiftTarget == null) return;
         if (viewLiftRoutine != null) StopCoroutine(viewLiftRoutine);
         RestoreViewHeight();
         if (height > 0.2f) PlayTakeoff(height);
@@ -1462,7 +1414,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private void SetFinishViewHeight(float height)
     {
-        if (viewLiftTarget == null) return;
+        if (mode == ControlMode.VR || viewLiftTarget == null) return;
         Vector3 position = viewLiftTarget.localPosition;
         position.y = viewLiftBaseY + height;
         viewLiftTarget.localPosition = position;
@@ -1470,7 +1422,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private void SetDunkViewPose(float height, float reach, Vector3 direction)
     {
-        if (viewLiftTarget == null) return;
+        if (mode == ControlMode.VR || viewLiftTarget == null) return;
         Vector3 localDirection = viewLiftTarget.parent != null
             ? viewLiftTarget.parent.InverseTransformDirection(direction)
             : direction;
@@ -1527,7 +1479,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
 
     private void RestoreViewHeight()
     {
-        if (viewLiftTarget == null) return;
+        if (mode == ControlMode.VR || viewLiftTarget == null) return;
         viewLiftTarget.localPosition = viewLiftBaseLocalPosition;
     }
 
@@ -1558,7 +1510,8 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         guidedBall = ball;
         guidedBallWasTrigger = wasTrigger;
         SuspendComputerControl();
-        yield return RunThreeSteps(rim, ball, 2.05f, layupHand);
+        if (mode == ControlMode.Computer)
+            yield return RunThreeSteps(rim, ball, 2.05f, layupHand);
         if (ball == null || rim == null)
         {
             ReleaseGuidedBall();
@@ -1579,11 +1532,10 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         const float fall = 0.48f;
         const float releaseTime = 0.28f;
         const float flightTime = 0.52f;
-        float height = mode == ControlMode.VR ? 0.75f : 0.95f;
-        PlayTakeoff(height);
+        float height = mode == ControlMode.VR ? 0f : 0.95f;
+        if (mode == ControlMode.Computer) PlayTakeoff(height);
         float elapsed = 0f;
         Vector3 releasePoint = ball.transform.position;
-        Vector3 vrLayupVelocity = Vector3.zero;
         bool shotReleased = false;
         bool ballFree = false;
         while (elapsed < rise + hang + fall && rim != null)
@@ -1600,12 +1552,6 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             else if (ball != null && !shotReleased)
             {
                 releasePoint = ball.transform.position;
-                if (mode == ControlMode.VR)
-                {
-                    Vector3 target = opening + Vector3.up * 0.31f;
-                    vrLayupVelocity = (target - releasePoint) / flightTime -
-                        Physics.gravity * (0.5f * flightTime);
-                }
                 shotReleased = true;
                 PlayReleaseSound(ball.transform.position);
             }
@@ -1614,20 +1560,10 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
             {
                 float progress = Mathf.Clamp01((elapsed - releaseTime) / flightTime);
                 Vector3 top = opening + Vector3.up * 0.31f;
-                Vector3 position;
-                if (mode == ControlMode.VR)
-                {
-                    float flightElapsed = progress * flightTime;
-                    position = releasePoint + vrLayupVelocity * flightElapsed +
-                        0.5f * Physics.gravity * flightElapsed * flightElapsed;
-                }
-                else
-                {
-                    position = Vector3.Lerp(releasePoint, top,
-                        Mathf.SmoothStep(0f, 1f, progress));
-                    position.y = Mathf.Lerp(releasePoint.y, top.y, progress) +
-                        0.55f * 4f * progress * (1f - progress);
-                }
+                Vector3 position = Vector3.Lerp(releasePoint, top,
+                    Mathf.SmoothStep(0f, 1f, progress));
+                position.y = Mathf.Lerp(releasePoint.y, top.y, progress) +
+                    0.55f * 4f * progress * (1f - progress);
                 // The ball may not rise through the rim from underneath,
                 // even when a VR hand starts unusually close to its centre.
                 Vector3 radial = position - opening;
@@ -1665,7 +1601,7 @@ public sealed partial class BasketballModeCoach : MonoBehaviour
         guidedBall = null;
         RestoreViewHeight();
         ResetVRFinishApproach();
-        PlayLanding(height);
+        if (mode == ControlMode.Computer) PlayLanding(height);
         RestoreComputerControl();
         activeAimRim = null;
         finishingShot = false;

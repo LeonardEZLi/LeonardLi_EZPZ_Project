@@ -167,6 +167,7 @@ public sealed partial class BasketballModeCoach
             body.linearVelocity.y >= -0.05f ||
             (totalMade != null && totalMade.value <= feedbackMadeAtShot)) return;
         feedbackScored = true;
+        PulseAllVR(0.78f, 0.10f);
         ShowShotFeedback("Great shot! You made this basket.", FeedbackGreen);
     }
 
@@ -192,6 +193,8 @@ public sealed partial class BasketballModeCoach
             message += (message.Length > 0 ? "\n" : "") +
                 ColorLine(feedbackPowerReason, feedbackPowerColor);
         if (message.Length == 0) message = ColorLine(fallback, FeedbackYellow);
+        if (ShouldSuggestTrainerRequest)
+            message += "\n" + GetTrainerRequestHint();
         ShowShotFeedback(message, Color.white);
     }
 

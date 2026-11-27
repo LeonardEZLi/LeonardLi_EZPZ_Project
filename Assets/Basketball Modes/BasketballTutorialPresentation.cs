@@ -280,7 +280,7 @@ public sealed partial class BasketballModeCoach
         ((RectTransform)guidePrimaryButton.transform.parent).anchoredPosition =
             new Vector2(0f, -127f);
         guideModalTitle.text = GuideTitle(stage);
-        guideModalBody.text = GuideIntro(stage);
+        guideModalBody.text = TutorialIntroBody(stage);
         guidePrimaryLabel.text = mode == ControlMode.VR
             ? "PRESS A TO START" : "CLICK HERE TO START";
         guidePrimaryButton.onClick.RemoveAllListeners();
@@ -331,28 +331,51 @@ public sealed partial class BasketballModeCoach
             case GuideStage.Door: return mode == ControlMode.Computer
                 ? "Outside the arena, find the button on the door.\nClick it with the left mouse button. The door closes automatically."
                 : "Outside the arena, find the button on the door.\nPress it with your VR trigger. The door closes automatically.";
-            case GuideStage.CentreBall: return "Enter the court, then pick up the centre ball.\nSix spare balls are placed at the two ends of the court.";
-            case GuideStage.ReserveBalls: return "Six spare balls are placed at the two ends of the court.\nTake a moment to see where they are.";
+            case GuideStage.CentreBall: return "Enter the court, then pick up the centre ball.\nTen spare balls and two court trainers are available around the court.";
+            case GuideStage.ReserveBalls: return mode == ControlMode.Computer
+                ? "Ten spare balls are available, five at each end. Two court trainers retrieve loose balls and pass one to you. Press E to request a pass."
+                : "Ten spare balls are available, five at each end. Two court trainers retrieve loose balls and pass one to you. Press A on the right controller to request a pass.";
             case GuideStage.FreeThrow: return mode == ControlMode.VR
                 ? "Move into the highlighted shooting area. Aim at the basket, press trigger again and swing upward. Hand speed moves the power marker; try to release while it is in the green zone. If a shot misses, feedback will help you adjust your next one.\nMake a basket to continue."
                 : "Move into the highlighted shooting area and aim at the basket. Hold the left mouse button and try to release while the power marker is in the green zone. Its position and width change with distance. If a shot misses, feedback will help you adjust your next one.\nMake a basket to continue.";
             case GuideStage.ShotZones: return mode == ControlMode.VR
-                ? "Watch the highlighted paint, mid-range and three-point areas.\nLook down at each floor area, then up at the basket."
-                : "Watch the highlighted paint, mid-range and three-point areas.\nAt each stop, the view moves from the floor to the hoop.";
+                ? "Read the highlighted paint, mid-range and three-point areas on the mini-map. The scoreboard and basket remain under your control to look at."
+                : "Read the highlighted paint, mid-range and three-point areas on the mini-map. The scoreboard and basket remain under your control to look at.";
             case GuideStage.Layup: return mode == ControlMode.VR
-                ? "Pick up a ball and press trigger again. Run toward the hoop, raise your shooting arm and release trigger while moving.\nThen pick up another ball for a close floater."
-                : "Pick up a ball and make a moving three-step layup.\nThen pick up another ball for a close floater.";
+                ? "Watch the ghost repeat a running layup three times. Then press A on the right controller for a ball, run toward the hoop, raise your shooting hand and release trigger while moving. Your view stays still. Then request a ball for a close floater."
+                : "Watch the ghost repeat a three-step layup three times. Then press E for a ball, run toward the hoop and release the shot control in the highlighted area. Then request a ball for a close floater.";
             case GuideStage.Floater: return mode == ControlMode.VR
-                ? "Pick up another ball and stop close to the hoop. Press trigger again, gently lift your shooting hand and release during the upward motion."
-                : "Pick up a ball and stop close to the hoop.\nUse the normal shot control for a soft floater.";
+                ? "Watch the ghost repeat a one-foot floater three times. Then press A for a ball, stop close to the hoop and release trigger as you lift your shooting hand. Your view stays still."
+                : "Watch the ghost repeat a floater three times. Then press E for a ball, stop close to the hoop and use the shot control for a soft floater.";
             case GuideStage.RunDunk: return mode == ControlMode.VR
-                ? "Pick up a ball and press trigger again. Press and hold the left stick button (L3) to sprint toward the hoop. Lift your shooting arm toward the rim and release trigger while moving.\nThen try a standing dunk."
-                : "Pick up a ball. Hold Shift to sprint toward the hoop for a three-step dunk.\nThen pick up another ball for a standing dunk under the rim; hold Shift there too.";
+                ? "VR practice has no dunk step. Continue with the timed shooting challenge."
+                : "Watch the ghost repeat a one-handed running dunk three times. Then press E for a ball, hold Shift and run toward the hoop. Use the shot control in the highlighted area. Then request a ball for a standing dunk.";
             case GuideStage.StandingDunk: return mode == ControlMode.VR
-                ? "Pick up a ball close to the rim and stop. Press and hold the left stick button (L3), press trigger again, lift your shooting hand toward the rim and release trigger during the lift."
-                : "Take a ball directly under the near side of the rim.\nStop, hold Shift, then use the shot control to dunk.";
-            case GuideStage.StartChallenge: return "Try your first 60-second challenge.\nPick up a ball and use the indicated control to begin.";
+                ? "VR practice has no dunk step. Continue with the timed shooting challenge."
+                : "Watch the ghost repeat a two-handed standing dunk three times. Then press E for a ball near the rim. Stop, hold Shift and use the shot control to dunk and hang from the rim.";
+            case GuideStage.StartChallenge: return mode == ControlMode.Computer
+                ? "Use the ball you are holding or press E for a trainer pass. Press F to start your first 60-second challenge."
+                : "Use the ball you are holding or press A for a trainer pass. Press left X to start your first 60-second challenge.";
             default: return "Follow the on-screen instructions.";
+        }
+    }
+
+    private string TutorialIntroBody(GuideStage stage)
+    {
+        switch (stage)
+        {
+            case GuideStage.FreeThrow:
+                return mode == ControlMode.Computer
+                    ? "Watch the ghost demonstrate three one-handed shots. Then press E to request a ball from a trainer. Aim toward the basket, hold the left mouse button and release near the green power zone. H returns Home; T skips the tutorial."
+                    : "Watch the ghost demonstrate three one-handed shots. Then press A on the right controller to request a ball. Use both hands to aim the ball toward the basket; let your off hand steady and guide it, then raise your shooting hand and release trigger near the green power zone."
+                    + "\nIf you miss, request another ball from the trainer.";
+            case GuideStage.Layup:
+                return mode == ControlMode.Computer
+                    ? "Watch the ghost demonstrate a one-hand running layup three times. Then press E for a trainer pass, run toward the hoop and finish with whichever hand feels natural in the highlighted area."
+                : "Watch the ghost demonstrate a one-hand running layup three times. Then press A for a court trainer pass, run toward the hoop, finish with whichever hand feels natural and release trigger while moving. Your view stays still.";
+            case GuideStage.RunDunk:
+                return "Watch the ghost demonstrate a one-handed running power dunk three times. Then press E for a trainer pass, hold Shift and run toward the hoop. Release the shot control in the highlighted area.";
+            default: return GuideIntro(stage);
         }
     }
 
@@ -362,7 +385,7 @@ public sealed partial class BasketballModeCoach
         {
             case GuideStage.Door: return "You learned how to use the entrance control and open the court.";
             case GuideStage.CentreBall: return "You picked up and carried the centre-court ball.";
-            case GuideStage.ReserveBalls: return "You picked up the centre ball and found all six spare balls around the court.";
+            case GuideStage.ReserveBalls: return "You found the ten spare balls and learned how to request help from either court trainer.";
             case GuideStage.ShotZones: return "You made a shot and learned the inside, mid-range and three-point areas.";
             case GuideStage.Floater: return "You can now make a moving layup and a soft floater near the rim.";
             case GuideStage.StandingDunk: return "You learned the running three-step dunk and the standing dunk under the rim.";

@@ -59661,7 +59661,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "COMPUTER / CONTROLS\nWASD / Arrows  Move   |   Mouse  Look\nShift  Sprint   |   Space  Jump\nLeft Mouse Button on door  Open (closes automatically)\nLeft Mouse Button on ball  Pick up; release to carry\nMove with ball  Dribble\nHold and release Left Mouse Button  Shoot in green power zone\nAim toward hoop; green is certain, yellow medium, red low\nRun toward rim + shot  3-step layup (no meter)\nSprint toward rim + shot  3-step dunk\nAt rim, still + shot  Floater (no meter)\nAt rim + Shift + shot  Standing dunk\nF  Start / replay timed challenge"
+  m_text: "COMPUTER / CONTROLS\nWASD / Arrows  Move   |   Mouse  Look\nShift  Sprint   |   Space  Jump\nLeft Mouse Button on door  Open (closes automatically)\nLeft Mouse Button on ball  Pick up; release to carry\nE  Request a ball pass from either court trainer\nMove with ball  Dribble\nHold and release Left Mouse Button  Shoot in green power zone\nAim toward hoop; green is close/high chance, yellow medium, red low\nRun toward rim + shot  3-step layup (no meter)\nSprint toward rim + shot  3-step dunk\nAt rim, still + shot  Floater (no meter)\nAt rim + Shift + shot  Standing dunk\nF  Start / replay timed challenge\nH  Return Home   |   T  Skip tutorial"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -60115,6 +60115,10 @@ MonoBehaviour:
   closeRadius: 1.8
   threePointRange: 6.71
   deepThreeRange: 8.74
+  basketballAssistantPrefab: {fileID: 1469163777850562, guid: f31b216e74a0fa04e836c69b4ae6f7fd, type: 3}
+  celebrationSmokePrefab: {fileID: 19807138, guid: d92e81daec0224db8910fa0b7310f139, type: 3}
+  assistantColorMaskShader: {fileID: 4800000, guid: 19c29770f0ae47dcafd201e15564ed73, type: 3}
+  universalParticleShader: {fileID: 4800000, guid: 0406db5a14f94604a8c57ccfbc9f3b46, type: 3}
 --- !u!65 &9920000000
 BoxCollider:
   m_ObjectHideFlags: 0

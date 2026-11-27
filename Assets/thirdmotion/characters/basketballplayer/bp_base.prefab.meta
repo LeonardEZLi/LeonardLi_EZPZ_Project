@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: f31b216e74a0fa04e836c69b4ae6f7fd
+timeCreated: 1500119215
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 17152
+  packageName: Basketball Player
+  packageVersion: 1.01
+  assetPath: Assets/thirdmotion/characters/basketballplayer/bp_base.prefab
+  uploadId: 191652

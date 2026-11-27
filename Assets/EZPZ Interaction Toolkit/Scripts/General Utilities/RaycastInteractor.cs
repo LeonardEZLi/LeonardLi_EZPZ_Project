@@ -413,7 +413,7 @@ public class RaycastInteractor : MonoBehaviour
             if (generalHit != null)
             {
                 generalHit.gameObject.SetActive(false);
-                generalHit.position = transform.position;
+                generalHit.position = rayPointer.position + rayPointer.forward * Mathf.Min(rayLength, touchDistanceDefault);
             }
 
             hitSubject = null;

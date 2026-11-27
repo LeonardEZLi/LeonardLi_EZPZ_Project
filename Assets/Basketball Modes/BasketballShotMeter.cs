@@ -68,25 +68,9 @@ public sealed partial class BasketballModeCoach
 
     private float MeterPower(RaycastInteractor interactor, Holdable ball)
     {
-        if (mode == ControlMode.Computer)
-            return Mathf.Clamp01(interactor.primaryHoldTime /
+        return interactor == null || ball == null ? 0f :
+            Mathf.Clamp01(interactor.primaryHoldTime /
                 Mathf.Max(0.1f, ball.maxThrowHoldTime));
-        if (!vrHandSamples.TryGetValue(interactor, out var samples) ||
-            samples.Count < 2) return 0f;
-        VRHandSample first = default;
-        VRHandSample last = default;
-        foreach (VRHandSample sample in samples)
-        {
-            if (sample.heldBall != ball || sample.time < Time.time - 0.12f)
-                continue;
-            if (first.time == 0f) first = sample;
-            last = sample;
-        }
-        float duration = last.time - first.time;
-        if (duration < 0.025f) return 0f;
-        Vector3 handSpeed = (last.hand - first.hand -
-            (last.player - first.player)) / duration;
-        return Mathf.Clamp01((handSpeed.magnitude - 0.25f) / 3.0f);
     }
 
     private void UpdateShotMeter(RaycastInteractor interactor, Holdable ball,
@@ -126,6 +110,28 @@ public sealed partial class BasketballModeCoach
         shotMeterText.text = Mathf.RoundToInt(power * 100f) + "%";
     }
 
+    private Transform VRAimTransform(RaycastInteractor shootingHand)
+    {
+        if (mode != ControlMode.VR || shootingHand == null) return null;
+        Transform shootingRay = shootingHand.rayPointer != null
+            ? shootingHand.rayPointer : shootingHand.transform;
+        Transform aimRay = null;
+        float nearestHandDistance = float.PositiveInfinity;
+        foreach (RaycastInteractor candidate in shotInteractors)
+        {
+            if (candidate == null || candidate == shootingHand ||
+                candidate.holdableSubject != null) continue;
+            Transform candidateRay = candidate.rayPointer != null
+                ? candidate.rayPointer : candidate.transform;
+            float handDistance = Vector3.Distance(shootingRay.position,
+                candidateRay.position);
+            if (handDistance >= nearestHandDistance) continue;
+            nearestHandDistance = handDistance;
+            aimRay = candidateRay;
+        }
+        return aimRay;
+    }
+
     private bool TryMeterShot(Holdable ball, float power, Vector3 aim)
     {
         if (ball == null || ball.myRayManipulator == null) return false;
@@ -136,8 +142,9 @@ public sealed partial class BasketballModeCoach
             return false;
         RaycastInteractor interactor = ball.myRayManipulator;
         Transform sight = mode == ControlMode.Computer && Camera.main != null
-            ? Camera.main.transform
-            : interactor.rayPointer != null ? interactor.rayPointer : interactor.transform;
+            ? Camera.main.transform : VRAimTransform(interactor);
+        if (sight == null)
+            sight = interactor.rayPointer != null ? interactor.rayPointer : interactor.transform;
         Vector3 sightRight = sight.right;
         Vector3 sightUp = sight.up;
         if (activeDribbleBall == ball || vrDribbleBall == ball) StopDribble();

@@ -1,5 +1,7 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR;
 
 public sealed class BasketballDoorControl : MonoBehaviour
 {
@@ -14,6 +16,7 @@ public sealed class BasketballDoorControl : MonoBehaviour
     public void Open()
     {
         if (door == null || !door.activeSelf) return;
+        PulseDoorControllers();
         AudioSource buttonSound = outsideButton != null
             ? outsideButton.GetComponent<AudioSource>() : null;
         if (buttonSound != null && buttonSound.clip != null)
@@ -32,6 +35,18 @@ public sealed class BasketballDoorControl : MonoBehaviour
         if (insideButton != null) insideButton.SetActive(false);
         if (closeRoutine != null) StopCoroutine(closeRoutine);
         closeRoutine = StartCoroutine(CloseAfterDelay());
+    }
+
+    private static void PulseDoorControllers()
+    {
+        if (!XRSettings.isDeviceActive) return;
+        List<InputDevice> controllers = new List<InputDevice>();
+        InputDevices.GetDevicesWithCharacteristics(
+            InputDeviceCharacteristics.Controller, controllers);
+        foreach (InputDevice device in controllers)
+            if (device.TryGetHapticCapabilities(out HapticCapabilities capabilities) &&
+                capabilities.supportsImpulse && capabilities.numChannels > 0)
+                device.SendHapticImpulse(0, 0.72f, 0.08f);
     }
 
     private IEnumerator CloseAfterDelay()
